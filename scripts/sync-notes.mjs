@@ -122,23 +122,28 @@ function rewriteLocalAssetLinks(body, sourceFile) {
 }
 
 function dateParts(relative, filename) {
-  const [year, ...directories] = relative;
-  const stem = path.basename(filename, path.extname(filename));
-  const rawDate = [...directories, stem];
+  const [year, monthName] = relative;
+  const stem = path.basename(filename, '.md');
+  const source = path.join(...relative, filename);
+  const formatError = () => new Error(`Use YYYY/Mon/D.md for a dated note: ${source}`);
 
-  if (!/^\d{4}$/.test(year) || directories.length !== 1 || !/^\d+$/.test(stem)) {
-    throw new Error(`Cannot derive a date from ${path.join(...relative, filename)}`);
+  if (
+    !/^\d{4}$/.test(year) ||
+    relative.length !== 2 ||
+    !Object.hasOwn(monthNumbers, monthName) ||
+    !/^[1-9]\d?$/.test(stem) ||
+    filename !== `${stem}.md`
+  ) {
+    throw formatError();
   }
 
-  const [rawMonth, rawDay] = rawDate;
-  const month = monthNumbers[rawMonth] ?? String(Number(rawMonth));
-  const day = String(Number(rawDay));
-
-  if (!/^\d+$/.test(month) || !/^\d+$/.test(day) || month === 'NaN' || day === 'NaN') {
-    throw new Error(`Cannot derive a date from ${path.join(...relative, filename)}`);
+  const month = monthNumbers[monthName];
+  const date = new Date(`${year}-${month.padStart(2, '0')}-${stem.padStart(2, '0')}T00:00:00Z`);
+  if (!Number.isFinite(date.valueOf()) || date.getUTCDate() !== Number(stem)) {
+    throw new Error(`Invalid calendar date for note: ${source}`);
   }
 
-  return {year, month, day};
+  return {year, month, day: stem};
 }
 
 function walk(dir, relative = []) {
